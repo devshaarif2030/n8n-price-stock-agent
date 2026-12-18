@@ -1,0 +1,256 @@
+{
+  "name": "Price & Stock Agent - Setup (run once)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8a1d9ff7-5df4-5589-90ae-9cbbc0138586",
+      "name": "Run Setup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31a6419a-5fc5-5339-aaee-e4e02cbd8290",
+              "name": "sheet_url",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            },
+            {
+              "id": "a16647d5-3a34-5b94-8ec5-27fb86090458",
+              "name": "products_url",
+              "value": "https://raw.githubusercontent.com/devshaarif2030/n8n-price-stock-agent/main/demo/products.json",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f4ab6273-8908-5b01-95b9-f5dfb243cbf4",
+      "name": "Setup Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "create",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Setup Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "title": "Products",
+        "options": {},
+        "authentication": "serviceAccount"
+      },
+      "id": "03d4391a-f9b2-5103-9ffc-5ca560f00683",
+      "name": "Create Products Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "create",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Setup Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "title": "Price_Log",
+        "options": {},
+        "authentication": "serviceAccount"
+      },
+      "id": "7fa2ad5d-efab-51b0-b82d-f332bef423bf",
+      "name": "Create Price_Log Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "create",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Setup Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "title": "Reorders",
+        "options": {},
+        "authentication": "serviceAccount"
+      },
+      "id": "81e0313b-e288-54a8-8494-9aeb4833d42d",
+      "name": "Create Reorders Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Setup Settings').first().json.products_url }}",
+        "options": {}
+      },
+      "id": "c20f3318-3183-5c6d-afc1-82e2169a541c",
+      "name": "Fetch Demo Products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Split Products: one item per demo product for the Products tab.\nreturn ($input.first().json.products || []).map(p => ({ json: p }));\n"
+      },
+      "id": "e597b39a-c42e-57ae-8e32-418473b17037",
+      "name": "Split Products",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Setup Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "6276a80f-49d4-5546-953a-e129bd332dd2",
+      "name": "Fill Products Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Run Setup": {
+      "main": [
+        [
+          {
+            "node": "Setup Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setup Settings": {
+      "main": [
+        [
+          {
+            "node": "Create Products Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Products Tab": {
+      "main": [
+        [
+          {
+            "node": "Create Price_Log Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Price_Log Tab": {
+      "main": [
+        [
+          {
+            "node": "Create Reorders Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Reorders Tab": {
+      "main": [
+        [
+          {
+            "node": "Fetch Demo Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Demo Products": {
+      "main": [
+        [
+          {
+            "node": "Split Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Products": {
+      "main": [
+        [
+          {
+            "node": "Fill Products Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

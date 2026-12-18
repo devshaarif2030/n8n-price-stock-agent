@@ -1,0 +1,472 @@
+{
+  "name": "Price & Stock Agent - Owner Approval",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "d01000b3-df68-572b-8675-22ec6af0988b",
+      "name": "Approval Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "fromEmail": "={{ $json.from_email }}",
+        "toEmail": "={{ $json.owner_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.message }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "adad0add-c6ed-5abb-8c63-2118c7d197f2",
+      "name": "Ask Owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "1e1ccfdb-1e96-507a-baa2-c72f9b622847"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Read Answer: what the owner clicked. No click before the time limit = expired.\nconst req = $('Approval Request').first().json;\nconst ans = $input.first().json.data || {};\nconst approved = ans.approved === true || ans.approved === 'true';\nconst status = ans.approved === undefined ? 'expired' : (approved ? 'approved' : 'rejected');\nreturn [{ json: { ...req, approved, status, decided_at: ans.respondedAt || new Date().toISOString() } }];\n"
+      },
+      "id": "857f49c4-6d59-56e3-b18b-c725c055eeb0",
+      "name": "Read Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "222b028f-c246-51e8-a257-ef561fc6ac51",
+              "leftValue": "={{ $json.kind }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "price"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cd121682-191f-59d9-9e26-7e1d3c66c841",
+      "name": "Is Price?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b6183f6d-5ca4-539e-9b7b-925871d25f80",
+              "leftValue": "={{ $json.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a97065e7-e294-55b1-8166-191d61bf4153",
+      "name": "Price Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Set New Price: the approved price for the Products tab.\nconst a = $('Read Answer').first().json;\nreturn [{ json: { sku: a.sku, current_price: a.proposed_price, last_price_change: `${a.decided_at} owner approved $${Number(a.proposed_price).toFixed(2)} (${a.ref_id})` } }];\n"
+      },
+      "id": "679cf47f-de01-5a86-a81d-88e7debc89b5",
+      "name": "Set New Price",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Approval Request').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "sku"
+          ],
+          "schema": []
+        }
+      },
+      "id": "3b2e0ec1-13d8-5c52-bf51-e232d57cc0b8",
+      "name": "Update Product Price",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mark Decision: write the owner's answer back to the Price_Log row.\nconst a = $('Read Answer').first().json;\nconst row = { decision_id: a.ref_id, status: a.status, decided_at: a.decided_at };\nif (a.approved) row.new_price = a.proposed_price;\nreturn [{ json: row }];\n"
+      },
+      "id": "31856f19-73d6-595d-885d-7aff2365fb8f",
+      "name": "Mark Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Approval Request').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Price_Log",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "decision_id"
+          ],
+          "schema": []
+        }
+      },
+      "id": "bfc99503-9bc3-56cc-87fc-124977fe9672",
+      "name": "Update Price Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5966675f-ecb1-514c-a90e-63286c7e6551",
+              "leftValue": "={{ $json.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94b09030-55e4-56d3-be11-9ce6dc7ef0fd",
+      "name": "Reorder Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.from_email }}",
+        "toEmail": "={{ ($json.demo_redirect || $json.supplier_email.endsWith('example.com')) ? $json.owner_email : $json.supplier_email }}",
+        "subject": "={{ ($json.demo_redirect || $json.supplier_email.endsWith('example.com')) ? '[DEMO, for ' + $json.supplier_email + '] ' : '' }}{{ $json.email_subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.email_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "99886b5b-9f39-54e2-8e82-fb458b8f3a5a",
+      "name": "Send Purchase Order",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mark Reorder: write the owner's answer back to the Reorders row.\nconst a = $('Read Answer').first().json;\nreturn [{ json: { reorder_id: a.ref_id, status: a.approved ? 'sent' : a.status, decided_at: a.decided_at } }];\n"
+      },
+      "id": "1c5f20d4-68e0-56d8-9d97-33fa2280693e",
+      "name": "Mark Reorder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Approval Request').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reorders",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "reorder_id"
+          ],
+          "schema": []
+        }
+      },
+      "id": "81f8a3e2-03df-548f-b85e-ebe2eb913849",
+      "name": "Update Reorders",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "Approval Request": {
+      "main": [
+        [
+          {
+            "node": "Ask Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Owner": {
+      "main": [
+        [
+          {
+            "node": "Read Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Answer": {
+      "main": [
+        [
+          {
+            "node": "Is Price?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Price?": {
+      "main": [
+        [
+          {
+            "node": "Price Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reorder Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Approved?": {
+      "main": [
+        [
+          {
+            "node": "Set New Price",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set New Price": {
+      "main": [
+        [
+          {
+            "node": "Update Product Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Product Price": {
+      "main": [
+        [
+          {
+            "node": "Mark Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Decision": {
+      "main": [
+        [
+          {
+            "node": "Update Price Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reorder Approved?": {
+      "main": [
+        [
+          {
+            "node": "Send Purchase Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Reorder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Purchase Order": {
+      "main": [
+        [
+          {
+            "node": "Mark Reorder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Reorder": {
+      "main": [
+        [
+          {
+            "node": "Update Reorders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

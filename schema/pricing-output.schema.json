@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sku": { "type": "string" },
+          "action": { "type": "string", "enum": ["match", "raise", "hold", "ask_owner"] },
+          "proposed_price": { "type": "number", "description": "The price you propose. Same as our price for hold." },
+          "reason": { "type": "string", "description": "One sentence, max 20 words" }
+        },
+        "required": ["sku", "action", "proposed_price", "reason"]
+      }
+    }
+  },
+  "required": ["decisions"]
+}

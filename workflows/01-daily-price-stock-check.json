@@ -1,0 +1,704 @@
+{
+  "name": "Price & Stock Agent - Daily Check",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "b18d8cb0-f507-5325-a05c-bdefa59970a0",
+      "name": "Every Day 8 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bb56bba0-1e42-543e-b004-78b1549d8a53",
+      "name": "Run Now (demo)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1d151ec-1530-56b2-bed9-e9458f313af0",
+              "name": "store_name",
+              "value": "Brightline Kitchen Co. (demo)",
+              "type": "string"
+            },
+            {
+              "id": "d00cc970-1ea4-56c4-8436-3ea3e2b62694",
+              "name": "strategy",
+              "value": "Match the lowest in-stock competitor. Do not chase prices below the owner's floor. Win back margin when competitors are higher or out of stock.",
+              "type": "string"
+            },
+            {
+              "id": "a57c36b9-a3c3-529c-b8b6-6d1078b4c7da",
+              "name": "max_discount_pct",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "2857f6e6-d1a5-5626-97dc-b0c1d3beb28b",
+              "name": "min_margin_pct",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "5f295a79-cd11-5876-a556-1fe9af965daa",
+              "name": "anomaly_pct",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "590d453a-b4dc-547f-b16e-0c3417c4df4b",
+              "name": "safety_days",
+              "value": 7,
+              "type": "number"
+            },
+            {
+              "id": "74673e9a-05e3-5ed1-97f0-6428478c4fa6",
+              "name": "cover_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "f957c7e2-32c0-560e-aa6a-03d1dd8fc196",
+              "name": "owner_name",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "b5989d56-5abb-53c2-a66d-b7f0fcda7b05",
+              "name": "owner_email",
+              "value": "you@yourdomain.com",
+              "type": "string"
+            },
+            {
+              "id": "bc30ffea-7ce2-55ab-b7ba-5a598f5761fe",
+              "name": "from_email",
+              "value": "Price Agent <you@yourdomain.com>",
+              "type": "string"
+            },
+            {
+              "id": "e4e74efc-ea6f-5ea6-9b38-37e8e3af880a",
+              "name": "sheet_url",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            },
+            {
+              "id": "ab43fe37-2318-5ea4-97ff-564c214d06ba",
+              "name": "feed_base_url",
+              "value": "https://raw.githubusercontent.com/devshaarif2030/n8n-price-stock-agent/main/demo/feeds/",
+              "type": "string"
+            },
+            {
+              "id": "11f849a7-757a-56b4-b132-1512d4b6a7cd",
+              "name": "feed_day",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "132d48e9-acaa-5102-bb54-ee055dd17e6b",
+              "name": "demo_redirect_supplier_emails",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c76191e3-1c5f-54fc-8667-45dbea680d1f",
+      "name": "Store Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.feed_base_url }}day-{{ $json.feed_day }}.json",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "0568ee3f-d85a-554d-82e7-3ad48ba60e8c",
+      "name": "Fetch Competitor Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Store Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount"
+      },
+      "id": "e12058d2-f3d8-5492-9916-39dc316a60be",
+      "name": "Get Products",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Situations: joins the store catalog with the competitor feed and works out\n// the owner's price band and the stock position for every product.\n// Runs once for all items. Input: rows from the Products tab.\nconst s = $('Store Settings').first().json;\nconst feed = $('Fetch Competitor Feed').first().json;\nconst num = v => (v === '' || v === null || v === undefined) ? NaN : Number(String(v).replace(/[$,]/g, ''));\nconst r2 = v => Math.round(v * 100) / 100;\nconst ceil2 = v => Math.ceil(v * 100 - 1e-9) / 100;\nconst median = a => { const b = [...a].sort((x, y) => x - y); const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };\n\nconst maxDisc = num(s.max_discount_pct) / 100;\nconst minMargin = num(s.min_margin_pct) / 100;\nconst anomalyPct = num(s.anomaly_pct) / 100;\nconst runAt = new Date().toISOString();\nconst runId = 'RUN-' + runAt.replace(/[-:T]/g, '').slice(0, 12);\n\nreturn $input.all().map(item => {\n  const p = item.json;\n  const sku = String(p.sku).trim();\n  const cost = num(p.cost), base = num(p.base_price), current = num(p.current_price);\n  const stock = num(p.stock), ads = num(p.avg_daily_sales);\n  const lead = num(p.lead_time_days), moq = num(p.min_order_qty) || 1;\n\n  const offers = [];\n  for (const c of (feed.competitors || [])) {\n    const o = (c.offers || []).find(x => String(x.sku) === sku);\n    if (o) offers.push({ competitor: c.name, price: num(o.price), in_stock: !!o.in_stock });\n  }\n  const inStock = offers.filter(o => o.in_stock && o.price > 0).sort((a, b) => a.price - b.price);\n  const lowest = inStock[0] || null;\n\n  // Owner rules: never more than X% under the regular price, never under Y% margin.\n  const floorDiscount = base * (1 - maxDisc);\n  const floorMargin = cost / (1 - minMargin);\n  const floor = ceil2(Math.max(floorDiscount, floorMargin));\n  const floorRule = floorMargin > floorDiscount ? `min ${s.min_margin_pct}% margin` : `max ${s.max_discount_pct}% discount`;\n  const ceiling = base;\n\n  // A price far below the other competitors is treated as suspicious (error, clearance, flash sale).\n  let anomaly = false, anomalyNote = '';\n  if (lowest) {\n    const others = inStock.slice(1).map(o => o.price);\n    if (others.length && lowest.price < median(others) * (1 - anomalyPct)) {\n      anomaly = true;\n      anomalyNote = `${lowest.competitor} is ${Math.round((1 - lowest.price / median(others)) * 100)}% below the other competitors`;\n    } else if (lowest.price < cost) {\n      anomaly = true;\n      anomalyNote = `${lowest.competitor} sells below our cost`;\n    }\n  }\n\n  let position = 'no_competition';\n  if (lowest) position = current < lowest.price - 0.005 ? 'cheapest' : (Math.abs(current - lowest.price) < 0.01 ? 'matched' : 'above');\n\n  const daysOfCover = ads > 0 ? stock / ads : 999;\n  const reorderPoint = lead + num(s.safety_days);\n  const reorderNeeded = daysOfCover <= reorderPoint;\n  let reorderQty = 0;\n  if (reorderNeeded) {\n    const need = Math.ceil(ads * (lead + num(s.cover_days))) - stock;\n    reorderQty = Math.max(moq, Math.ceil(need / moq) * moq);\n  }\n\n  return { json: {\n    run_id: runId, run_at: runAt, feed_day: feed.day, feed_label: feed.label || '',\n    sku, product_name: p.product_name, cost, base_price: base, current_price: current,\n    stock, avg_daily_sales: ads, lead_time_days: lead, min_order_qty: moq,\n    supplier_name: p.supplier_name, supplier_email: p.supplier_email,\n    offers, competitors_in_stock: inStock.length,\n    lowest_competitor: lowest ? lowest.competitor : '', lowest_price: lowest ? lowest.price : null,\n    position, floor_price: floor, floor_rule: floorRule, ceiling_price: ceiling,\n    anomaly, anomaly_note: anomalyNote,\n    days_of_cover: Math.round(daysOfCover * 10) / 10, reorder_needed: reorderNeeded, reorder_qty: reorderQty,\n  } };\n});\n"
+      },
+      "id": "db8416d3-4184-56cc-acaf-86a4cbf1fef9",
+      "name": "Build Situations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pack for AI: one compact table for all products, so the agent makes every pricing\n// decision in a single model call.\nconst s = $('Store Settings').first().json;\nconst money = v => (v === null || v === undefined || isNaN(v)) ? 'n/a' : '$' + Number(v).toFixed(2);\nconst lines = $input.all().map(({ json: p }) => {\n  const comps = p.offers.length\n    ? p.offers.map(o => `${o.competitor.replace(' (fictional)', '')} ${money(o.price)}${o.in_stock ? '' : ' OUT OF STOCK'}`).join('; ')\n    : 'none listed';\n  return [\n    `SKU ${p.sku} | ${p.product_name}`,\n    `  our price ${money(p.current_price)}, regular ${money(p.base_price)}, cost ${money(p.cost)}`,\n    `  competitors: ${comps}`,\n    `  lowest in stock: ${p.lowest_price === null ? 'none' : money(p.lowest_price) + ' at ' + p.lowest_competitor.replace(' (fictional)', '')} | our position: ${p.position}`,\n    `  allowed price band: ${money(p.floor_price)} to ${money(p.ceiling_price)} (floor set by ${p.floor_rule})`,\n    `  our stock ${p.stock} units, sells ${p.avg_daily_sales}/day, ${p.days_of_cover} days of cover, restock takes ${p.lead_time_days} days`,\n    p.anomaly ? `  WARNING: ${p.anomaly_note}` : '',\n  ].filter(Boolean).join('\\n');\n});\nreturn [{ json: {\n  store_name: s.store_name,\n  strategy: s.strategy,\n  max_discount_pct: s.max_discount_pct,\n  min_margin_pct: s.min_margin_pct,\n  product_count: lines.length,\n  products_text: lines.join('\\n\\n'),\n} }];\n"
+      },
+      "id": "6eea4d70-e94d-5936-bac9-e284feaac052",
+      "name": "Pack for AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Store: {{ $json.store_name }}\nStrategy: {{ $json.strategy }}\nOwner rules: never more than {{ $json.max_discount_pct }}% below the regular price, never below {{ $json.min_margin_pct }}% margin. The allowed band per product already includes both rules.\n\n{{ $json.product_count }} PRODUCTS\n\n{{ $json.products_text }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are the pricing agent for an online store. Every morning you look at each product, its competitors and its stock, and pick one move per product.\n\nMoves:\n- match: set the price to the lowest in-stock competitor price (or a few cents under, if the strategy says so).\n- raise: move the price up, never above the regular price. Use it when we are discounted and the competitors are higher or out of stock.\n- hold: keep the current price.\n- ask_owner: you think a change is needed but it looks risky. The owner decides.\n\nHow to decide:\n- The goal is to stay competitive for shoppers and AI shopping assistants without giving away margin.\n- Stay inside the allowed price band when you can. If matching would go below the band, still propose the competitor price with action match. The system will ask the owner.\n- Ignore competitors that are out of stock when you match.\n- If our stock is low (days of cover below the restock time) do not cut the price. We will sell out anyway. Hold, or raise if we are below the competitors.\n- If our stock is zero, never cut the price.\n- If a product has a WARNING about a suspicious competitor price, do not follow it automatically. Propose the match and say why it looks suspicious.\n- If we are already the cheapest at our regular price, hold.\n- Prices end in .99 or .49 or .00 like the competitor prices. When matching, use the competitor price exactly.\n\nReason: one plain sentence, max 20 words, that a store owner understands. Mention the competitor or the stock fact that drove the move. No jargon.\n\nReturn exactly one decision for every SKU in the list."
+            }
+          ]
+        }
+      },
+      "id": "f64d5627-8a2a-5c69-a151-8a92865fbf2f",
+      "name": "Pricing Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1320,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "9fa02fe3-3f3a-51bb-b8eb-8838f5e3741a",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decisions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"sku\": { \"type\": \"string\" },\n          \"action\": { \"type\": \"string\", \"enum\": [\"match\", \"raise\", \"hold\", \"ask_owner\"] },\n          \"proposed_price\": { \"type\": \"number\", \"description\": \"The price you propose. Same as our price for hold.\" },\n          \"reason\": { \"type\": \"string\", \"description\": \"One sentence, max 20 words\" }\n        },\n        \"required\": [\"sku\", \"action\", \"proposed_price\", \"reason\"]\n      }\n    }\n  },\n  \"required\": [\"decisions\"]\n}\n"
+      },
+      "id": "f372a9ab-16c3-590a-b9a4-75e6db0feafa",
+      "name": "Decisions Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apply Guardrails: the AI picks a move for each product, this code checks it\n// against the owner's rules. Inside the rules = applied. Outside = owner approval.\nconst s = $('Store Settings').first().json;\nconst situations = $('Build Situations').all().map(i => i.json);\nconst out = $input.first().json.output || $input.first().json;\nconst decisions = {};\nfor (const d of (out.decisions || [])) decisions[String(d.sku).trim()] = d;\nconst r2 = v => Math.round(v * 100) / 100;\nconst pct = (a, b) => b ? Math.round((a - b) / b * 1000) / 10 : 0;\n\nreturn situations.map((p, i) => {\n  const d = decisions[p.sku];\n  let action = d ? String(d.action) : 'hold';\n  let proposed = d && !isNaN(Number(d.proposed_price)) ? r2(Number(d.proposed_price)) : p.current_price;\n  let reason = d ? d.reason : 'No decision from the AI, price kept.';\n  let decision, rule = 'ok', status;\n\n  if (action === 'hold') proposed = p.current_price;\n\n  if (p.stock <= 0 && proposed < p.current_price) {\n    decision = 'no_change'; rule = 'out of stock: no price cut'; proposed = p.current_price; status = 'held';\n  } else if (Math.abs(proposed - p.current_price) < 0.01 && action !== 'ask_owner') {\n    decision = 'no_change'; status = 'held';\n  } else if (p.anomaly && proposed < p.current_price) {\n    decision = 'needs_approval'; rule = 'suspicious competitor price: ' + p.anomaly_note; status = 'waiting';\n  } else if (proposed < p.floor_price) {\n    decision = 'needs_approval'; rule = `below floor ${'$' + p.floor_price.toFixed(2)} (${p.floor_rule})`; status = 'waiting';\n  } else if (proposed > p.ceiling_price) {\n    decision = 'needs_approval'; rule = `above regular price ${'$' + p.ceiling_price.toFixed(2)}`; status = 'waiting';\n  } else if (action === 'ask_owner') {\n    decision = 'needs_approval'; rule = 'AI asked the owner'; status = 'waiting';\n  } else {\n    decision = 'auto_applied'; status = 'applied';\n  }\n\n  const newPrice = decision === 'auto_applied' ? proposed : p.current_price;\n  return { json: {\n    decision_id: `${p.run_id}-${String(i + 1).padStart(2, '0')}`,\n    run_id: p.run_id, run_at: p.run_at, feed_day: p.feed_day,\n    sku: p.sku, product_name: p.product_name, cost: p.cost,\n    old_price: p.current_price, lowest_competitor: p.lowest_competitor, lowest_price: p.lowest_price ?? '',\n    competitors_in_stock: p.competitors_in_stock,\n    floor_price: p.floor_price, ceiling_price: p.ceiling_price,\n    ai_action: action, proposed_price: proposed, new_price: newPrice,\n    change_pct: pct(proposed, p.current_price),\n    margin_pct: Math.round((proposed - p.cost) / proposed * 1000) / 10,\n    decision, rule_check: rule, reason, status,\n    stock: p.stock, days_of_cover: p.days_of_cover, lead_time_days: p.lead_time_days,\n    reorder_needed: p.reorder_needed, reorder_qty: p.reorder_qty,\n    supplier_name: p.supplier_name, supplier_email: p.supplier_email,\n    decided_at: decision === 'auto_applied' ? p.run_at : '',\n  } };\n});\n"
+      },
+      "id": "6f2fb224-7c0b-58b3-942c-6f856695e1c5",
+      "name": "Apply Guardrails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Store Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Price_Log",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "f4e8df9b-ec86-573c-8ccf-22c09fb3b0a8",
+      "name": "Log Decisions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Product Updates: only the columns the agent may change in the Products tab.\nreturn $input.all().map(({ json: d }) => {\n  const row = {\n    sku: d.sku,\n    current_price: d.new_price,\n    lowest_competitor: d.lowest_price === '' ? 'none in stock' : `$${Number(d.lowest_price).toFixed(2)} ${d.lowest_competitor}`,\n    last_checked: d.run_at,\n  };\n  if (d.decision === 'auto_applied') row.last_price_change = `${d.run_at} $${d.old_price.toFixed(2)} -> $${d.new_price.toFixed(2)} (agent)`;\n  return { json: row };\n});\n"
+      },
+      "id": "da7dad93-932f-5f34-a887-f93a9e4e8b6a",
+      "name": "Product Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Store Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "sku"
+          ],
+          "schema": []
+        }
+      },
+      "id": "9ceb2ea9-eaa2-50ec-a844-4e22932a44ff",
+      "name": "Update Products",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2020,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Price Approvals: one approval request per decision that broke a rule.\nconst s = $('Store Settings').first().json;\nconst m = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nreturn $input.all()\n  .filter(i => i.json.decision === 'needs_approval')\n  .map(({ json: d }) => ({ json: {\n    kind: 'price',\n    ref_id: d.decision_id,\n    sku: d.sku,\n    proposed_price: d.proposed_price,\n    sheet_url: s.sheet_url,\n    owner_email: s.owner_email,\n    from_email: s.from_email,\n    subject: `Approve price change? ${d.product_name}: ${m(d.old_price)} to ${m(d.proposed_price)}`,\n    message: [\n      `${s.store_name}: the price agent wants to change a price, but it breaks one of your rules.`,\n      ``,\n      `Product: ${d.product_name} (${d.sku})`,\n      `Now: ${m(d.old_price)}   Proposed: ${m(d.proposed_price)} (${d.change_pct}%)`,\n      `Lowest competitor in stock: ${d.lowest_price === '' ? 'none' : m(d.lowest_price) + ' at ' + d.lowest_competitor}`,\n      `Margin at the new price: ${d.margin_pct}%   Stock: ${d.stock} units`,\n      ``,\n      `Rule: ${d.rule_check}`,\n      `Agent's reason: ${d.reason}`,\n      ``,\n      `Approve sets the price to ${m(d.proposed_price)}. Reject keeps ${m(d.old_price)}.`,\n    ].join('\\n'),\n  } }));\n"
+      },
+      "id": "ee8f5fff-bcf4-5313-9b2e-a8194ce039ac",
+      "name": "Price Approvals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Price & Stock Agent - Owner Approval"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "d11b8b7f-f6e4-5f17-afc9-de3e755f87dc",
+      "name": "Ask Owner: Prices",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2020,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Reorders: groups every low-stock product by supplier and drafts one\n// purchase order email per supplier. Nothing is sent until the owner approves.\nconst s = $('Store Settings').first().json;\nconst m = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nconst low = $input.all().map(i => i.json).filter(d => d.reorder_needed);\nconst bySupplier = {};\nfor (const d of low) (bySupplier[d.supplier_name] ||= []).push(d);\n\nreturn Object.entries(bySupplier).map(([supplier, items], idx) => {\n  const runId = items[0].run_id;\n  const poId = `PO-${runId.slice(4, 12)}-${String(idx + 1).padStart(2, '0')}`;\n  const total = items.reduce((t, d) => t + d.reorder_qty * d.cost, 0);\n  const lines = items.map(d =>\n    `- ${d.sku} ${d.product_name}: ${d.reorder_qty} units x ${m(d.cost)} = ${m(d.reorder_qty * d.cost)}` +\n    (d.stock <= 0 ? '  (we are out of stock, please ship first)' : ''));\n  const emailSubject = `Purchase order ${poId} from ${s.store_name}`;\n  const emailBody = [\n    `Hi ${supplier} team,`,\n    ``,\n    `Please confirm stock and a ship date for this order:`,\n    ``,\n    ...lines,\n    ``,\n    `Order total: ${m(total)} (at our last unit costs, please flag any change)`,\n    `PO reference: ${poId}`,\n    ``,\n    `Thanks,`,\n    `${s.owner_name}`,\n    `${s.store_name}`,\n  ].join('\\n');\n  const why = items.map(d => `- ${d.sku}: ${d.stock} left, ${d.days_of_cover} days of cover, restock takes ${d.lead_time_days} days`);\n  return { json: {\n    kind: 'reorder',\n    ref_id: poId,\n    run_id: runId,\n    run_at: items[0].run_at,\n    supplier_name: supplier,\n    supplier_email: items[0].supplier_email,\n    skus: items.map(d => `${d.sku} x${d.reorder_qty}`).join(', '),\n    order_total: Math.round(total * 100) / 100,\n    email_subject: emailSubject,\n    email_body: emailBody,\n    sheet_url: s.sheet_url,\n    owner_email: s.owner_email,\n    from_email: s.from_email,\n    demo_redirect: s.demo_redirect_supplier_emails,\n    subject: `Approve reorder? ${supplier}, ${items.length} products, ${m(total)}`,\n    message: [`Stock is running low:`, ...why, ``, `Draft email to ${items[0].supplier_email}:`, ``, `Subject: ${emailSubject}`, ``, emailBody, ``, `Approve sends this email to the supplier. Reject drops it.`].join('\\n'),\n    status: 'waiting',\n  } };\n});\n"
+      },
+      "id": "84190ca4-1de9-5c38-949a-7342e4f1739b",
+      "name": "Build Reorders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reorder Log Rows: the columns for the Reorders tab.\nreturn $input.all().map(({ json: r }) => ({ json: {\n  reorder_id: r.ref_id, run_id: r.run_id, run_at: r.run_at,\n  supplier_name: r.supplier_name, supplier_email: r.supplier_email,\n  skus: r.skus, order_total: r.order_total, email_subject: r.email_subject,\n  status: 'waiting', decided_at: '',\n} }));\n"
+      },
+      "id": "b03bd1d3-0f6e-599e-a230-46aeadf8b859",
+      "name": "Reorder Log Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Store Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reorders",
+          "mode": "name"
+        },
+        "options": {},
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "9f128d02-f8a9-528e-b2ee-23a18292e456",
+      "name": "Log Reorders",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Price & Stock Agent - Owner Approval"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "956ec781-4530-5315-bbb5-cc3e068d69a1",
+      "name": "Ask Owner: Reorders",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2020,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Summary: one short email to the owner after every run.\nconst s = $('Store Settings').first().json;\nconst all = $input.all().map(i => i.json);\nconst m = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nconst applied = all.filter(d => d.decision === 'auto_applied');\nconst waiting = all.filter(d => d.decision === 'needs_approval');\nconst held = all.filter(d => d.decision === 'no_change');\nconst low = all.filter(d => d.reorder_needed);\nconst row = d => `- ${d.product_name}: ${m(d.old_price)} to ${m(d.proposed_price)}. ${d.reason}`;\nconst text = [\n  `${s.store_name}: daily price and stock check (${all[0].run_id})`,\n  ``,\n  `${all.length} products checked against 3 competitors.`,\n  `${applied.length} prices changed inside your rules, ${waiting.length} need your approval, ${held.length} kept, ${low.length} low on stock.`,\n  ``,\n  applied.length ? `CHANGED\\n${applied.map(row).join('\\n')}` : null,\n  waiting.length ? `\\nWAITING FOR YOU (separate emails)\\n${waiting.map(d => row(d) + ` Rule: ${d.rule_check}.`).join('\\n')}` : null,\n  low.length ? `\\nLOW STOCK (reorder drafts sent for approval)\\n${low.map(d => `- ${d.product_name}: ${d.stock} left, ${d.days_of_cover} days of cover, order ${d.reorder_qty}`).join('\\n')}` : null,\n  ``,\n  `Full log: ${s.sheet_url}`,\n].filter(x => x !== null).join('\\n');\nreturn [{ json: { owner_email: s.owner_email, from_email: s.from_email, subject: `Price check: ${applied.length} changed, ${waiting.length} need you, ${low.length} low stock`, text } }];\n"
+      },
+      "id": "c345b7de-7b14-55f5-9ba4-e1e0ad76026c",
+      "name": "Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.from_email }}",
+        "toEmail": "={{ $json.owner_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8c155fc8-90c1-51a3-a00c-4fc8c163659e",
+      "name": "Email Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2020,
+        800
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Store Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (demo)": {
+      "main": [
+        [
+          {
+            "node": "Store Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Settings": {
+      "main": [
+        [
+          {
+            "node": "Fetch Competitor Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Competitor Feed": {
+      "main": [
+        [
+          {
+            "node": "Get Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Products": {
+      "main": [
+        [
+          {
+            "node": "Build Situations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Situations": {
+      "main": [
+        [
+          {
+            "node": "Pack for AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pack for AI": {
+      "main": [
+        [
+          {
+            "node": "Pricing Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pricing Agent": {
+      "main": [
+        [
+          {
+            "node": "Apply Guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Guardrails": {
+      "main": [
+        [
+          {
+            "node": "Log Decisions",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Product Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Price Approvals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Reorders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Approvals": {
+      "main": [
+        [
+          {
+            "node": "Ask Owner: Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Reorders": {
+      "main": [
+        [
+          {
+            "node": "Reorder Log Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Ask Owner: Reorders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reorder Log Rows": {
+      "main": [
+        [
+          {
+            "node": "Log Reorders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Email Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Pricing Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decisions Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Pricing Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
