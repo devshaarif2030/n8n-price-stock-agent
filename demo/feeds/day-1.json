@@ -1,0 +1,311 @@
+{
+  "demo": true,
+  "note": "Fictional competitor data for the demo. Not scraped from any real store.",
+  "day": 1,
+  "label": "Day 1: a normal morning, several competitors cut prices",
+  "competitors": [
+    {
+      "id": "maple",
+      "name": "Maple Street Home (fictional)",
+      "offers": [
+        {
+          "sku": "BK-BL-100",
+          "price": 37.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-200",
+          "price": 94.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-300",
+          "price": 189.0,
+          "in_stock": false
+        },
+        {
+          "sku": "BK-BL-400",
+          "price": 34.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-500",
+          "price": 42.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-600",
+          "price": 279.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-100",
+          "price": 54.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-200",
+          "price": 23.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-HB-100",
+          "price": 36.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-JC-100",
+          "price": 129.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-JC-200",
+          "price": 29.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-100",
+          "price": 209.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-200",
+          "price": 29.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-100",
+          "price": 39.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-200",
+          "price": 54.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-CG-100",
+          "price": 64.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-100",
+          "price": 27.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-200",
+          "price": 17.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-300",
+          "price": 18.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-400",
+          "price": 9.99,
+          "in_stock": true
+        }
+      ]
+    },
+    {
+      "id": "orbit",
+      "name": "Orbit Appliance Outlet (fictional)",
+      "offers": [
+        {
+          "sku": "BK-BL-100",
+          "price": 38.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-200",
+          "price": 97.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-300",
+          "price": 194.99,
+          "in_stock": false
+        },
+        {
+          "sku": "BK-BL-400",
+          "price": 35.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-500",
+          "price": 47.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-600",
+          "price": 289.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-100",
+          "price": 78.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-200",
+          "price": 24.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-HB-100",
+          "price": 37.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-JC-100",
+          "price": 134.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-JC-200",
+          "price": 31.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-100",
+          "price": 214.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-200",
+          "price": 31.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-100",
+          "price": 41.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-200",
+          "price": 57.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-CG-100",
+          "price": 67.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-100",
+          "price": 29.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-200",
+          "price": 18.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-300",
+          "price": 19.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-400",
+          "price": 12.99,
+          "in_stock": true
+        }
+      ]
+    },
+    {
+      "id": "cartwell",
+      "name": "Cartwell Direct (fictional)",
+      "offers": [
+        {
+          "sku": "BK-BL-100",
+          "price": 39.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-200",
+          "price": 99.99,
+          "in_stock": false
+        },
+        {
+          "sku": "BK-BL-400",
+          "price": 36.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-500",
+          "price": 49.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-BL-600",
+          "price": 299.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-100",
+          "price": 79.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-FP-200",
+          "price": 24.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-HB-100",
+          "price": 39.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-JC-100",
+          "price": 139.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-100",
+          "price": 219.0,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-SM-200",
+          "price": 32.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-100",
+          "price": 42.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-KT-200",
+          "price": 59.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-CG-100",
+          "price": 69.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-200",
+          "price": 19.49,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-300",
+          "price": 19.99,
+          "in_stock": true
+        },
+        {
+          "sku": "BK-AC-400",
+          "price": 12.99,
+          "in_stock": true
+        }
+      ]
+    }
+  ]
+}

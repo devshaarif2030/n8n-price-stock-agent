@@ -1,0 +1,4 @@
+tab	columns
+Products	sku	product_name	cost	base_price	current_price	stock	avg_daily_sales	lead_time_days	min_order_qty	supplier_name	supplier_email	lowest_competitor	last_checked	last_price_change
+Price_Log	decision_id	run_id	run_at	feed_day	sku	product_name	cost	old_price	lowest_competitor	lowest_price	competitors_in_stock	floor_price	ceiling_price	ai_action	proposed_price	new_price	change_pct	margin_pct	decision	rule_check	reason	status	stock	days_of_cover	lead_time_days	reorder_needed	reorder_qty	supplier_name	supplier_email	decided_at
+Reorders	reorder_id	run_id	run_at	supplier_name	supplier_email	skus	order_total	email_subject	status	decided_at
